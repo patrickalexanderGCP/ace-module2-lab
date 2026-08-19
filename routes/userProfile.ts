@@ -17,6 +17,32 @@ import * as utils from '../lib/utils'
 
 const entities = new Entities()
 
+function isSafeCode (code: string): boolean {
+  const blocklist = [
+    'process', 'require', 'global', 'module', 'mainmodule', 'child_process', 'exec', 'spawn', 'fs', 'os', 'vm',
+    'constructor', 'prototype', '__proto__', 'function', 'eval', 'import', 'this', 'arguments',
+    'window', 'document', 'symbol', 'reflect', 'proxy', 'settimeout', 'setinterval',
+    'clearinterval', 'cleartimeout', 'atob', 'btoa', 'fetch', 'axios', 'http', 'https', 'xhr', 'xmlhttprequest'
+  ]
+  const lowerCode = code.toLowerCase()
+  for (const item of blocklist) {
+    if (lowerCode.includes(item)) {
+      return false
+    }
+  }
+
+  if (/__/g.test(code)) {
+    return false
+  }
+
+  const safeCharRegex = /^[a-zA-Z0-9\s+\-*/%()<>!?:=.,'"&|~^]+$/
+  if (!safeCharRegex.test(code)) {
+    return false
+  }
+
+  return true
+}
+
 function favicon () {
   return utils.extractFilename(config.get('application.favicon'))
 }
@@ -55,8 +81,8 @@ export function getUserProfile () {
       req.app.locals.abused_ssti_bug = true
       const code = username?.substring(2, username.length - 1)
       try {
-        if (!code) {
-          throw new Error('Username is null')
+        if (!code || !isSafeCode(code)) {
+          throw new Error('Unsafe or null code expression')
         }
         username = eval(code) // eslint-disable-line no-eval
       } catch (err) {
